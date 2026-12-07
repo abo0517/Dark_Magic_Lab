@@ -2,6 +2,14 @@
 
 공공 안내문을 촬영하거나 올리면 AI가 쉬운 말로 풀어 주고, 신청 기한, 필요 서류, 접수처를 체크리스트로 알려 주는 모바일 웹 서비스입니다. (흑마술 연구소, 2026 서울AI디지털배움터 청년AI해커톤)
 
+## 역할 분담
+
+| 역할 | 담당 |
+|---|---|
+| 프론트엔드 | 강준 |
+| 백엔드 | 조계진, 유예찬 |
+| 모델 | 안병욱, 배준서 |
+
 ## 1. 무엇을 구현했는가 (11/21 기준)
 
 - 완료: 화면 12개와 테스트(샘플 데이터 기준: 맞춤 혜택, 서류 체크리스트와 진행률, 마감 알림, 가까운 접수처, 글자 크기 3단계, 마이페이지, 설치형 웹앱), 안내문을 읽는 모델 서버(사진·PDF를 올리면 제도별 19개 항목으로 정리), 구글·카카오 로그인과 내 정보 저장, 앱의 요청을 모델 서버로 전달하는 `analyze` 함수, 공공데이터 복지서비스 목록 동기화 함수(약 480건 조회 확인), Vercel 배포(https://bokji-mate.vercel.app)
@@ -24,3 +32,40 @@
 ## 실행
 
 Node v24.21.0. 프론트: `cd FE && npm install && npm run dev` (환경변수는 `FE/.env.example` 참고). 모델 서버: `model/server/README.md`. 키는 저장소에 올리지 않습니다. 계획은 `개발계획.md`, 남은 일은 `남은구현목록.md`에 있습니다.
+
+## 화면 미리보기
+
+> 아래 화면은 로컬 데모 모드(샘플 데이터)로 캡처했습니다. 배포 주소: https://bokji-mate.vercel.app
+
+| 시작 | 맞춤 혜택 | 안내문 풀이 | 서류 체크리스트 |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/images/01-login.png" width="200"> | <img src="docs/images/02-benefits.png" width="200"> | <img src="docs/images/03-notice.png" width="200"> | <img src="docs/images/04-checklist.png" width="200"> |
+| 구글·카카오 로그인 | 나이·거주 구로 받을 수 있는 제도를 카드로 보여 주고, 안내문 촬영·업로드로 이어짐 | 올린 안내문을 쉬운 말로 요약하고 기한별 할 일을 정리 | 제도별 필요 서류를 체크하며 진행률 확인, 발급처·주변 주민센터 안내 |
+
+## 프로젝트 구조
+
+```
+Dark_Magic_Lab/
+├── FE/                       # 프론트엔드 (React 18 + Vite 5, Vercel 배포, 설치형 웹앱)
+│   ├── public/               # 아이콘, manifest, 서비스 워커(sw.js), 캐릭터 이미지
+│   └── src/
+│       ├── App.jsx           # 화면 전환, 로그인 상태, 로컬 저장(즐겨찾기·체크 진행)
+│       ├── screens/          # 로그인, 정보 입력, 혜택, 안내문 풀이, 체크리스트, 마이페이지
+│       ├── components/       # 카메라 촬영, 주변 접수처, 진행률 캐릭터 등 공통 UI
+│       ├── api.js · scan.js  # analyze 함수 호출, 업로드 전 이미지 축소
+│       └── alerts.js         # 마감 알림 계산 (+ alerts.test.js)
+├── back/                     # 백엔드 (Supabase)
+│   ├── sql/                  # user_profiles 테이블·권한
+│   └── supabase/functions/
+│       ├── analyze/          # 앱 요청을 모델 서버로 전달하는 Edge Function
+│       └── sync-policies/    # 공공데이터포털 복지서비스 목록 동기화
+├── model/                    # 모델 (Python)
+│   ├── server/               # 안내문 이미지·PDF → Claude → 19개 항목 추출, 값 검증(validate.py), 개인정보 가림(mask.py)
+│   ├── policy_extract*.py    # 지자체 복지제도 일괄 추출 스크립트
+│   └── data/ · eval_*        # 샘플 안내문과 정확도 평가 결과
+├── 제출자료/ · 사전제출 자료/ · 세미나 자료/  # 해커톤 제출 문서
+├── 개발계획.md · 남은구현목록.md            # 계획과 남은 작업
+└── CLAUDE.md · CODEX.md                    # 팀 작업 규칙
+```
+
+**요청 흐름**: 브라우저(FE) → Supabase Edge Function `analyze` → 모델 서버(`model/server`, Cloudflare 터널) → Claude → 검증 후 결과 반환. 혜택 목록은 `sync-policies`가 채운 Supabase DB에서 조회합니다.
